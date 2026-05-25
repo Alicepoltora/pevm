@@ -1,23 +1,23 @@
 //! RISE
 use std::sync::LazyLock;
 
+use crate::rise_revm::{
+    L1BlockInfo, OpBuilder, OpContext, OpEvm, OpHaltReason, OpTransaction, OpTransactionError,
+    constants::{BASE_FEE_RECIPIENT, L1_FEE_RECIPIENT, OPERATOR_FEE_RECIPIENT},
+    transaction::{abstraction::OpTxTr, deposit::DepositTransactionParts},
+};
 use alloy_consensus::Transaction;
 use alloy_primitives::{Address, B256, ChainId, U256};
 use alloy_rpc_types_eth::{BlockTransactions, Header};
 use hashbrown::HashMap;
 use op_alloy_consensus::{OpDepositReceipt, OpReceiptEnvelope, OpTxEnvelope, OpTxType};
 use op_alloy_network::eip2718::Encodable2718;
-use op_revm::{
-    L1BlockInfo, OpBuilder, OpContext, OpEvm, OpHaltReason, OpSpecId, OpTransaction,
-    OpTransactionError,
-    constants::{BASE_FEE_RECIPIENT, L1_FEE_RECIPIENT, OPERATOR_FEE_RECIPIENT},
-    transaction::{OpTxTr, deposit::DepositTransactionParts},
-};
 use revm::{
     Context, Database, MainContext,
     context::{BlockEnv, CfgEnv, TxEnv},
     context_interface::either::Either,
     handler::EvmTr,
+    primitives::hardfork::SpecId,
 };
 use smallvec::SmallVec;
 
@@ -66,7 +66,7 @@ impl PevmChain for PevmRise {
     type Transaction = op_alloy_rpc_types::Transaction;
     type Envelope = OpTxEnvelope;
     type Evm<DB: Database> = OpEvm<OpContext<DB>, ()>;
-    type EvmSpecId = OpSpecId;
+    type EvmSpecId = SpecId;
     type EvmTx = OpTransaction<TxEnv>;
     type EvmHaltReason = OpHaltReason;
     type EvmErrorType = OpTransactionError;
@@ -85,9 +85,8 @@ impl PevmChain for PevmRise {
         }
     }
 
-    fn get_block_spec(&self, _header: &Header) -> Result<OpSpecId, Self::BlockSpecError> {
-        // RISE Mainnet launched as JOVIAN; currently all blocks use this spec.
-        Ok(OpSpecId::JOVIAN)
+    fn get_block_spec(&self, _header: &Header) -> Result<SpecId, Self::BlockSpecError> {
+        Ok(SpecId::PRAGUE)
     }
 
     fn build_evm<DB: Database>(
@@ -182,7 +181,7 @@ impl PevmChain for PevmRise {
     // https://github.com/paradigmxyz/reth/blob/b4a1b733c93f7e262f1b774722670e08cdcb6276/crates/primitives/src/proofs.rs
     fn calculate_receipt_root(
         &self,
-        _: OpSpecId,
+        _: SpecId,
         txs: &BlockTransactions<Self::Transaction>,
         tx_results: &[PevmTxExecutionResult],
     ) -> Result<B256, CalculateReceiptRootError> {
@@ -281,11 +280,11 @@ impl PevmChain for PevmRise {
         !is_deposit
     }
 
-    fn is_eip_1559_enabled(&self, _: OpSpecId) -> bool {
+    fn is_eip_1559_enabled(&self, _: SpecId) -> bool {
         true
     }
 
-    fn is_eip_161_enabled(&self, _: OpSpecId) -> bool {
+    fn is_eip_161_enabled(&self, _: SpecId) -> bool {
         true
     }
 }
